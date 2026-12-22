@@ -41,11 +41,11 @@ abstract class Placeholder
     }
 
     /**
-     * Set the placeholder provider to use.
+     * Set the placeholder provider to use. Keeps the current provider if empty.
      */
     public function usingProvider(?string $provider = null): self
     {
-        $this->provider = $provider;
+        $this->provider = $provider ?: $this->provider;
         $this->hash = null;
 
         return $this;
