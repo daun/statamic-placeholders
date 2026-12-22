@@ -24,7 +24,8 @@ abstract class Placeholder
 
     protected ?string $hash = null;
 
-    protected ?string $uri = null;
+    /** @var array<string, ?string> Decoded data uris by cache key */
+    protected array $uris = [];
 
     /**
      * Create a new placeholder instance from an asset, url or blob.
@@ -45,6 +46,7 @@ abstract class Placeholder
     public function usingProvider(?string $provider = null): self
     {
         $this->provider = $provider;
+        $this->hash = null;
 
         return $this;
     }
@@ -97,7 +99,7 @@ abstract class Placeholder
      */
     public function hash(): ?string
     {
-        return $this->load() ?: $this->generate() ?: null;
+        return $this->hash ??= $this->load() ?: $this->generate() ?: null;
     }
 
     /**
@@ -129,6 +131,7 @@ abstract class Placeholder
         if ($contents = $this->contents()) {
             $hash = $this->encode($contents);
             $this->save($hash);
+            $this->hash = $hash;
         }
 
         return $hash ?? null;
@@ -179,16 +182,15 @@ abstract class Placeholder
     {
         $format = $this->resolveFormat($format);
 
-        $uri = Cache::rememberForever(
-            "placeholder-uri--{$this->type()}--{$format}--{$hash}",
-            function () use ($hash, $format) {
-                $png = $this->provider()->decode($hash, $this->width(), $this->height());
+        $key = "placeholder-uri--{$this->type()}--{$format}--{$hash}";
 
-                return $png ? $this->compress($png, $format) : null;
-            }
-        );
+        $this->uris[$key] ??= Cache::rememberForever($key, function () use ($hash, $format) {
+            $png = $this->provider()->decode($hash, $this->width(), $this->height());
 
-        return $uri ?: null;
+            return $png ? $this->compress($png, $format) : null;
+        });
+
+        return $this->uris[$key] ?: null;
     }
 
     /**

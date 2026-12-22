@@ -7,6 +7,9 @@ use Daun\StatamicPlaceholders\Models\EmptyPlaceholder;
 use Daun\StatamicPlaceholders\Models\Placeholder;
 use Daun\StatamicPlaceholders\Models\UrlPlaceholder;
 use Daun\StatamicPlaceholders\Providers\AverageColor;
+use Daun\StatamicPlaceholders\Support\PlaceholderData;
+use Illuminate\Cache\Events\CacheHit;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Tests\Fixtures\TestProvider;
 
@@ -125,4 +128,73 @@ test('returns empty content', function () {
     expect((new EmptyPlaceholder(null))->contents())->toBe(null);
     expect((new EmptyPlaceholder(''))->contents())->toBe(null);
     expect((new EmptyPlaceholder([]))->contents())->toBe(null);
+});
+
+test('remembers its hash', function () {
+    $this->placeholder->shouldReceive('load')->once()->andReturn('loaded');
+
+    expect($this->placeholder->hash())->toBe('loaded');
+    expect($this->placeholder->hash())->toBe('loaded');
+});
+
+test('forgets its hash when switching providers', function () {
+    $this->placeholder->shouldReceive('load')->twice()->andReturn('first', 'second');
+
+    expect($this->placeholder->hash())->toBe('first');
+    expect($this->placeholder->usingProvider('average')->hash())->toBe('second');
+});
+
+test('reads each data uri format from the cache once', function () {
+    $this->addPlaceholderFieldToAssetBlueprint();
+    $asset = $this->uploadTestFileToTestContainer('test.jpg');
+    $png = Placeholder::make($asset)->uri('png');
+    $webp = Placeholder::make($asset)->uri('webp');
+
+    $hits = 0;
+    Event::listen(function (CacheHit $event) use (&$hits) {
+        $hits += (int) str_starts_with($event->key, 'placeholder-uri--');
+    });
+
+    $placeholder = Placeholder::make($asset);
+    expect($placeholder->uri('png'))->toBe($png);
+    expect($placeholder->uri('png'))->toBe($png);
+    expect($hits)->toBe(1);
+
+    expect($placeholder->uri('webp'))->toBe($webp)->not->toBe($png);
+    expect($hits)->toBe(2);
+});
+
+test('updates its hash when regenerated or deleted', function () {
+    $this->addPlaceholderFieldToAssetBlueprint();
+    $asset = $this->uploadTestFileToTestContainer('test.jpg');
+    PlaceholderData::save($asset, ['thumbhash' => 'stale']);
+
+    $placeholder = Placeholder::make($asset);
+    expect($placeholder->hash())->toBe('stale');
+
+    $hash = $placeholder->generate(force: true);
+    expect($placeholder->hash())->toBe($hash)->not->toBe('stale');
+
+    config(['placeholders.enabled' => false]);
+    $placeholder->delete();
+    expect($placeholder->hash())->toBeNull();
+});
+
+test('looks up the blueprint field once per asset placeholder', function () {
+    $this->addPlaceholderFieldToAssetBlueprint();
+    $asset = $this->uploadTestFileToTestContainer('test.jpg');
+    PlaceholderData::save($asset, ['thumbhash' => 'hash']);
+
+    $spy = Mockery::mock($asset);
+    $spy->shouldReceive('blueprint')->once()->andReturn($asset->blueprint());
+
+    $placeholder = Placeholder::make($spy);
+    expect($placeholder->hash())->toBe('hash');
+    expect($placeholder->exists())->toBeTrue();
+});
+
+test('rejects assets without a placeholder field', function () {
+    $asset = $this->uploadTestFileToTestContainer('test.jpg');
+
+    expect(fn () => Placeholder::make($asset))->toThrow(Exception::class, 'does not have a placeholder field');
 });
