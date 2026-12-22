@@ -95,3 +95,15 @@ test('respects an explicit format', function () {
     config(['placeholders.format' => 'png']);
     expect($this->tag->uri())->toStartWith('data:image/png;base64,');
 });
+
+test('uses the placeholder type of the field unless overridden', function () {
+    $this->addPlaceholderFieldToAssetBlueprint(['placeholder_type' => 'average']);
+    $this->tag->setContext(['asset' => $this->uploadTestFileToTestContainer('test.jpg', 'average.jpg')]);
+
+    expect($this->tag->hash())->toStartWith('#');
+    expect($this->tag->data())->toMatchArray(['type' => 'average', 'hash' => $this->tag->hash()]);
+
+    $this->tag->setParameters(['type' => 'thumbhash']);
+    expect($this->tag->hash())->not->toStartWith('#');
+    expect($this->tag->data())->toMatchArray(['type' => 'thumbhash']);
+});
