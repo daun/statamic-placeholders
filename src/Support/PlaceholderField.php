@@ -27,11 +27,7 @@ class PlaceholderField
 
     public static function assertExistsInBlueprint(Asset $asset): bool
     {
-        if (static::existsInBlueprint($asset)) {
-            return true;
-        } else {
-            throw new \Exception('This asset does not have a placeholder field in its blueprint.');
-        }
+        return (bool) static::getFromBlueprintOrFail($asset);
     }
 
     public static function getFromBlueprint(Asset|AssetContainer|null $asset): ?Field
@@ -39,6 +35,12 @@ class PlaceholderField
         return $asset?->blueprint()->fields()->all()->first(
             fn (Field $field) => $field->type() === PlaceholderFieldtype::handle()
         );
+    }
+
+    public static function getFromBlueprintOrFail(Asset $asset): Field
+    {
+        return static::getFromBlueprint($asset)
+            ?? throw new \Exception('This asset does not have a placeholder field in its blueprint.');
     }
 
     public static function getProvider(Asset|AssetContainer|null $asset): ?string

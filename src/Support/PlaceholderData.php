@@ -3,12 +3,13 @@
 namespace Daun\StatamicPlaceholders\Support;
 
 use Statamic\Assets\Asset;
+use Statamic\Fields\Field;
 
 class PlaceholderData
 {
-    public static function load(Asset $asset): array
+    public static function load(Asset $asset, ?Field $field = null): array
     {
-        if ($field = PlaceholderField::getFromBlueprint($asset)) {
+        if ($field ??= PlaceholderField::getFromBlueprint($asset)) {
             return $asset->get($field->handle(), []);
         } else {
             return [];
@@ -28,9 +29,9 @@ class PlaceholderData
         static::save($asset, []);
     }
 
-    public static function getHash(Asset $asset, string $provider): ?string
+    public static function getHash(Asset $asset, string $provider, ?Field $field = null): ?string
     {
-        return static::load($asset)[$provider] ?? null;
+        return static::load($asset, $field)[$provider] ?? null;
     }
 
     public static function addHash(Asset $asset, ?string $hash, string $provider): void
