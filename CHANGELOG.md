@@ -1,5 +1,10 @@
 # Changelog
 
+## [5.2.0] - 2026-12-23
+
+- Respect the placeholder type configured on the field
+- Speed up rendering by avoiding repeated placeholder lookups
+
 ## [5.1.1] - 2026-11-16
 
 - Fix crash when limiting commands to a single container
@@ -93,6 +98,7 @@
 
 - Initial release
 
+[5.2.0]: https://github.com/daun/statamic-placeholders/releases/tag/5.2.0
 [5.1.1]: https://github.com/daun/statamic-placeholders/releases/tag/5.1.1
 [5.1.0]: https://github.com/daun/statamic-placeholders/releases/tag/5.1.0
 [5.0.0]: https://github.com/daun/statamic-placeholders/releases/tag/5.0.0
